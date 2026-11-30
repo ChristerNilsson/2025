@@ -534,6 +534,18 @@ showMatrix = -> # Visa matrisen Alla mot alla. Dot betyder: inget möte
 		line = global.fairpair.matrix[i].slice 0,n
 		lines.push ALFABET[i] + '   ' + line.join(SPACING) + '   ' + global.players[i].elo  # + ' ' + Math.round global.players[i].summa
 
+	totalGap = 0
+	pairCount = 0
+	for round in global.fairpair.rounds
+		for [w,b] in round
+			white = global.players[w]
+			black = global.players[b]
+			continue if white.name == BYE or black.name == BYE
+			totalGap += Math.abs white.elo - black.elo
+			pairCount += 1
+
+	averageGap = if pairCount then (totalGap / pairCount).toFixed(2) else 'N/A'
+	lines.push '', "average(elo-gap) = #{averageGap}"
 	content = lines.join "\n"
 
 	downloadFile 'matrix.txt', content
