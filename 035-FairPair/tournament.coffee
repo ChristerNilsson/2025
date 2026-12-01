@@ -28,18 +28,18 @@ KEYS =
 	'A' : "# N E P S R GAP J L".split ' '
 	'B' : "ArrowUp ArrowDown GAP - 0 _ 1 + Delete".split ' '
 	'C' : "T".split ' '
-
+ 
 TOOLTIPS =  
 	'?' : "Help"
 	'A' : "Standings"
 	'B' : "Tables"
 	'C' : "Names"
-	'ArrowLeft' : "Previous Round"
+	'ArrowLeft' : "Previous Round" 
 	'J' : "Fewer PR decimals"
 	'L' : "More PR decimals"
 	'ArrowRight' : "Next Round"
-	'I' : "Fewer Groups"
-	'K' : "More Groups"
+	'I' : "Fewer Groups" 
+	'K' : "More Groups" 
 	'ArrowUp' : "Previous Table"
 	'-' : "White unplayed loss"
 	'0' : "White Loss"
@@ -49,12 +49,12 @@ TOOLTIPS =
 	'Delete' : "Remove Result"
 	'ArrowDown' : "Next Table"
 	'#' : "Sort on id"
-	'N' : "Sort on Name"
+	'N' : "Sort on Name" 
 	'E' : "Sort on Elo"
 	'P' : "Sort on Point"
 	'S' : "Sort on Score"
 	'R' : "Sort on PR"
-	'T' : "Create ELO Report (TRF)"
+	'T' : "Create ELO Report (TRF)" 
 
 ## F U N K T I O N E R ##
 
@@ -124,14 +124,10 @@ createSortEvents = -> # Spelarlistan sorteras beroende på vilken kolumn man kli
 				if key == 'S'    then global.currSort = 'S'
 
 				if key in ['#','Name','Elo','P','PR','S']
-					history.replaceState {}, "", makeURL() # för att slippa omladdning av sidan
 					setScreen 'A'
 					setCursor()
 
 createTRF = () ->
-	# Om man vill utöka med fler fält i TRF-filen, t ex FED, BYEAR och SEX, så måste
-	# man ändra i fide.py så att shard-filerna utökas med dessa fält.
-	# Dessa läses in precis innan TRF-filen skapas och behöver inte finnas i urlen.
 	one = settings.ONE
 	echo global.longs
 
@@ -240,10 +236,6 @@ handleKey = (key) ->
 
 	setCursor() # global.currRound, global.currTable
 
-	# if key in ' _' or key in 'Delete 0 1 + - # N E P R ArrowLeft ArrowRight'.split ' '
-	if key == 'A' #in ' _' or key in 'Delete 0 1 + - # N E P R ArrowLeft ArrowRight'.split ' '
-		history.replaceState {}, "", makeURL() # för att slippa omladdning av sidan
-
 export longForm = (rounds, results) -> # produces the long form for ONE round (spelarlistan). If there is a BYE, put it last in the list
 	result = []
 	for i in range rounds.length
@@ -255,40 +247,23 @@ export longForm = (rounds, results) -> # produces the long form for ONE round (s
 	result.sort (a,b) -> a[0] - b[0]
 	result
 
-makeFairPair = -> # lotta en hel fairpair-turnering
-	global.fairpair = new FairPair global.players, settings
-	global.fairpair.rounds
+saveTournament = ->
+	players = ({name, elo, fideid} for {name, elo, fideid} in global.players when name != BYE)
+	pairings = for round, r in global.rounds
+		white: (w for [w, b] in round)
+		black: (b for [w, b] in round)
+		results: global.results[r].join('')
 
-export makeURL = ->
-	url = "./"
-
-	url += "?TITLE=#{settings.TITLE}"
-	url += "&CITY=#{settings.CITY}"
-	url += "&FED=#{settings.FED}"
-	url += "&ARB=#{settings.ARB}"
-
-	url += "&GAMES=#{settings.GAMES}"
-	url += "&ROUNDS=#{settings.ROUNDS}"
-	url += "&currSort=#{global.currSort}".replace '#', '%23'
-	url += "&currRound=#{global.currRound}"
-	url += "&ONE=#{settings.ONE}"
-	url += "&A=#{settings.A}"
-	url += "&B=#{settings.B}"
-	url += "&C=#{settings.C}"
-	url += "&SPEED=#{settings.SPEED}"
-
-	for player in global.players when player.name != BYE
-		url += "&p=#{player}"
-
-	for r in range global.rounds.length
-		echo global.results[r]
-		s = global.results[r].join ''
-		s = _.trimEnd s, 'x'
-		s = s.replace "+", "%2B" # plus översätts till mellanslag vid inläsning av parametrarna
-		if s != '' then url += "&r#{r+1}=#{s}"
-
-	url = url.replaceAll ' ', '+'
-	url
+	data =
+		settings: settings
+		players: players
+		pairings: pairings
+		currRound: global.currRound
+		currSort: global.currSort
+	json = JSON.stringify data, null, 2
+	json = json.replace /^( +"(?:white|black)": )\[\n([ \d,\n]+)\n +\]/gm, (match, key, values) ->
+		"#{key}[#{values.trim().replace(/\s+/g, ' ')}]"
+	downloadFile "#{nowStr()} #{settings.TITLE or 'FairPair'}.json", json, 'application/json'
 
 myChunk = (items, groups) ->
 	n = items.length
@@ -308,57 +283,6 @@ nowStr = ->
 
 export other = (input) -> convert input, "012x-+","210x+-"
 
-parseURL = -> 
-	params = new URLSearchParams window.location.search
-
-	settings.TITLE = safeGet params, "TITLE"
-
-	settings.CITY = safeGet params, "CITY"
-	settings.FED = safeGet params, "FED"
-	settings.ARB = safeGet params, "ARB"
-
-	settings.GAMES = parseInt safeGet params, "GAMES", "1"
-	global.currSort = safeGet params, "currSort", "#"
-	global.currRound = parseInt safeGet params, "currRound", "0"
-
-	settings.ONE = parseInt safeGet params, "ONE", "1"
-
-	settings.A = parseInt safeGet params, "A", "1"
-	settings.B = parseInt safeGet params, "B", "1"
-	settings.C = parseInt safeGet params, "C", "1"
-	settings.SPEED = parseInt safeGet params, "SPEED", "0"
-
-	global.players = []
-	persons = params.getAll "p"
-
-	echo persons
-
-	if settings.SORT == 1 then persons.sort().reverse()
-
-	for person in persons #.slice 0, settings.P
-		[elo,name,fideid="0"] = person.split "|"
-		if name == BYE then continue
-
-		global.players.push new Player global.players.length, name, elo, fideid
-
-	if global.players.length % 2 == 1
-		global.frirond = global.players.length
-		global.players.push new Player global.players.length, BYE, "0000", "0"
-	else
-		global.frirond = null
-
-	settings.ROUNDS = parseInt safeGet params, "ROUNDS", "#{global.players.length-1}"
-
-	# initialisera rounds med 'x' i alla celler
-	n = global.players.length
-	if global.frirond then n -= 2
-	n //= 2
-	global.rounds = []
-	for i in range settings.GAMES * settings.ROUNDS
-		global.rounds.push new Array(n).fill 'x'
-
-	readResults params
-
 export prettyResult = (ch) -> # översätt interna resultat till externa
 	if ch == 'x' then return "-"
 	if ch == '0' then return "0 - 1"
@@ -366,31 +290,6 @@ export prettyResult = (ch) -> # översätt interna resultat till externa
 	if ch == '2' then return "1 - 0"
 	if ch == '-' then return "0 w 1"
 	if ch == '+' then return "1 w 0"
-
-readResults = (params) -> # Resultaten läses från urlen
-	global.results = []
-	n = global.players.length
-	if global.frirond then n -= 2
-	n //= 2
-	
-	for r in range settings.GAMES * settings.ROUNDS
-		result = safeGet params, "r#{r+1}", new Array(n).fill "x"
-		echo result
-		arr = []
-		for ch in result 
-			if ch=='0' then arr.push '0'
-			if ch=='1' then arr.push '1'
-			if ch=='2' then arr.push '2'
-			if ch=='x' then arr.push 'x'
-			if ch=='+' then arr.push '+'
-			if ch=='-' then arr.push '-'
-		global.results.push arr
-
-
-safeGet = (params,key,standard="") -> # Hämta parametern given av key från urlen
-	if params.get key then return params.get(key).trim()
-	if params.get ' ' + key then return params.get(' ' + key).trim()
-	standard
 
 setByeResults = ->
 	if global.frirond == null then return
@@ -509,16 +408,12 @@ setScreen = (letter) ->
 	document.getElementById('names').style.display   = if letter == 'C' then 'flex' else 'none'
 
 	setMenuZone "ABC", leftZone
+	leftZone.append button onclick: saveTournament, 'Save JSON'
 	setMenuZone letter, rightZone
 
 	document.getElementById('hdr').replaceChildren result
 
 showHelp = -> window.open "help.html","_self"
-
-showInfo = (message) -> # Visa helpText på skärmen
-	pre = document.getElementById 'info'
-	pre.className = "help"
-	pre.innerHTML = message
 
 showMatrix = -> # Visa matrisen Alla mot alla. Dot betyder: inget möte
 
@@ -530,13 +425,19 @@ showMatrix = -> # Visa matrisen Alla mot alla. Dot betyder: inget möte
 	if global.frirond then n -= 1
 
 	lines.push '    ' + (ALFABET[i] for i in range n).join SPACING
+	matrix = (Array(n).fill('•') for i in range n)
 	for i in range n
-		line = global.fairpair.matrix[i].slice 0,n
+		matrix[i][i] = ' '
+	for round, r in global.rounds by settings.GAMES
+		for [w,b] in round when w < n and b < n
+			matrix[w][b] = matrix[b][w] = '123456789abcdefghijklmnopqrstuvwxyzåäö'[r // settings.GAMES]
+	for i in range n
+		line = matrix[i]
 		lines.push ALFABET[i] + '   ' + line.join(SPACING) + '   ' + global.players[i].elo  # + ' ' + Math.round global.players[i].summa
 
 	totalGap = 0
 	pairCount = 0
-	for round in global.fairpair.rounds
+	for round in global.rounds by settings.GAMES
 		for [w,b] in round
 			white = global.players[w]
 			black = global.players[b]
@@ -688,32 +589,70 @@ updateLongs = -> # Uppdaterar longs utifrån rounds och results
 	global.longs = (longForm global.rounds[r],global.results[r] for r in range global.rounds.length)
 	global.longs = _.zip ...global.longs # transponerar matrisen
 
-main = -> # Hämta urlen i första hand, textarean i andra hand.
-	params = new URLSearchParams window.location.search
+openTournament = (data, create = false) ->
+	valid = (condition) ->
+		throw new Error 'Invalid FairPair tournament.' unless condition
 
-	if params.size == 0 
-		initialization = initialize() # new
-		document.getElementById("clear").addEventListener "click", clear
-		document.getElementById("help").addEventListener "click", showHelp
-		document.getElementById("continue").addEventListener "click", init
-		return
-	parseURL()
-	if global.players.length < 4
-		showInfo "You must have four or more players!"
-		return
+	{settings: saved, players, pairings, currRound = 0, currSort = '#'} = data
+	valid saved? and Array.isArray(players) and players.length >= 4
+	for key in ['TITLE', 'CITY', 'FED', 'ARB']
+		valid typeof saved[key] == 'string'
+	for key, max of {GAMES: 2, ROUNDS: players.length + (players.length % 2) - 1, SPEED: 2}
+		min = if key == 'SPEED' then 0 else 1
+		valid Number.isInteger(saved[key]) and min <= saved[key] <= max
 
-	fairpairFlag = settings.ROUNDS <= global.players.length - 1 # // 2
-	global.rounds = makeFairPair()
-	global.rounds = expand settings.GAMES, global.rounds
+	for player in players
+		valid player? and typeof player.name == 'string' and player.name.trim() and player.name != BYE
+		valid typeof player.elo == 'string' and /^\d{1,4}$/.test(player.elo)
+		valid typeof player.fideid == 'string' and /^\d*$/.test(player.fideid)
 
-	for i in range settings.ROUNDS
-		global.results.push Array(tableCount()).fill 'x'
-	readResults params
+	roundCount = saved.ROUNDS * saved.GAMES
+	boardCount = Math.ceil(players.length / 2)
+	valid Number.isInteger(currRound) and 0 <= currRound < roundCount
+	valid currSort in ['#', 'N', 'E', 'P', 'R', 'S']
+	unless create
+		valid Array.isArray(pairings) and pairings.length == roundCount
+		savedRounds = for pairing in pairings
+			valid pairing?
+			{white, black, results} = pairing
+			valid Array.isArray(white) and Array.isArray(black)
+			valid white.length == boardCount and black.length == boardCount
+			valid typeof results == 'string' and results.length == boardCount and /^[x012+-]+$/.test(results)
+			seen = new Set()
+			for index in white.concat black
+				valid Number.isInteger(index) and 0 <= index < 2 * boardCount and not seen.has(index)
+				seen.add index
+			([w, black[i]] for w, i in white)
+		savedResults = (pairing.results.split('') for pairing in pairings)
+
+	for key, max of {ONE: 1, SORT: 1, DECIMALS: 6, A: players.length, B: boardCount, C: boardCount} when saved[key]?
+		min = if key in ['A', 'B', 'C'] then 1 else 0
+		valid Number.isInteger(saved[key]) and min <= saved[key] <= max
+	for key in ['TITLE', 'CITY', 'FED', 'ARB', 'GAMES', 'ROUNDS', 'SPEED', 'ONE', 'SORT', 'DECIMALS', 'A', 'B', 'C'] when saved[key]?
+		settings[key] = saved[key]
+
+	players = players.slice()
+	if create and settings.SORT == 1
+		players.sort (a, b) ->
+			key = (p) -> "#{p.elo.padStart(4, '0')}|#{p.name}|#{p.fideid}"
+			if key(a) < key(b) then 1 else if key(a) > key(b) then -1 else 0
+	global.players = (new Player(i, p.name, p.elo, p.fideid) for p, i in players)
+
+	global.frirond = null
+	if players.length % 2 == 1
+		global.frirond = players.length
+		global.players.push new Player players.length, BYE, '0000', '0'
+
+	global.currRound = currRound
+	global.currSort = currSort
+	global.rounds = savedRounds ? expand(settings.GAMES, new FairPair(global.players, settings).rounds)
+	global.results = savedResults ? (Array(boardCount).fill('x') for r in range roundCount)
 	setByeResults()
 	updateLongs()
 	setScreen 'A'
-	setCursor() # global.currRound,global.currTable
+	setCursor()
 	document.title = settings.TITLE
+
 	document.addEventListener 'keydown', (event) -> # Hanterar alla tangenttryckningar
 		return if event.ctrlKey or event.metaKey or event.altKey # förhindrar att ctrl p sorterar på poäng
 		if event.key in ['ArrowDown','ArrowUp',' '] then event.preventDefault()
@@ -723,5 +662,45 @@ main = -> # Hämta urlen i första hand, textarean i andra hand.
 		if global.currScreen == 'B'
 			rad = document.querySelectorAll("#tables table tr")[global.currTable]
 			rad.scrollIntoView { behavior: "smooth", block: "center" }
+
+showSetup = (message = '') ->
+	panel = initialize()
+	picker = tag('input') type:'file', accept:'.json,application/json', 'aria-label':'Open tournament JSON'
+	status = div role:'status', message
+	panel.prepend div({}, tag('label')({}, 'Open tournament JSON ', picker), status)
+
+	open = (data, create = false) ->
+		openTournament data, create
+		panel.remove()
+
+	picker.addEventListener 'change', ->
+		file = picker.files[0]
+		return unless file?
+		picker.disabled = true
+		try
+			content = await file.text()
+			open JSON.parse(content)
+		catch
+			status.textContent = 'Could not open the tournament JSON file.'
+			picker.value = ''
+		finally
+			picker.disabled = false
+
+	document.getElementById("clear").addEventListener "click", clear
+	document.getElementById("help").addEventListener "click", showHelp
+	document.getElementById("continue").addEventListener "click", ->
+		return if picker.disabled
+		data = init()
+		return unless data?
+		try
+			open data, true
+			saveTournament()
+		catch
+			status.textContent = 'Could not create the tournament.'
+
+main = ->
+	if window.location.search or window.location.hash
+		window.history.replaceState window.history.state, '', window.location.pathname
+	showSetup()
 
 main()

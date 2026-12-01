@@ -1,88 +1,46 @@
-import {echo,global,range,settings} from './global.js'
-import {Player} from './player.js'
-import {makeURL} from './tournament.js'
-import {render, tag} from './fasthtml.js'
-import {Select} from './select.js'
+import {range} from './global.js'
+import {tag} from './fasthtml.js'
 
 div = tag "div"
 input = tag "input"
-div = tag "div"
 select = tag "select"
 option = tag "option"
 label = tag "label"
 button = tag "button"
 
-NBSP = '\u00A0'
-NAME_LEN = 30
-
-app = null
-panel = null
+textarea = tag "textarea"
 
 title = null
 city = null
-fed = null # federation
-arb = null # arbiter
-
-speed = null # time control: 0=classical, 1=rapid, 2=blitz
-rounds = null
+fed = null
+arb = null
+speed = null 
+rounds = null 
 double = null
-
-player = null
-ins = null
-del = null
+players = null 
 playerCount = null
+ 
+readPlayers = ->
+	rows = []
+	firstRow = true
+	for line, index in players.value.split /\r?\n/ when line.trim()
+		columns = line.split('\t').map (column) -> column.trim()
+		isHeader = firstRow and columns.join('\t').toLowerCase() == 'elo\tfide-id\tnamn'
+		firstRow = false
+		continue if isHeader
+		[elo, fideid, name] = columns
+		unless columns.length == 3 and /^\d{1,4}$/.test(elo) and /^\d*$/.test(fideid) and name
+			return {rows, error: "Line #{index + 1}: enter ELO, FIDE id and name, separated by tabs."}
+		rows.push {elo, fideid, name}
+	{rows}
 
-players = null
+updateCount = ->
+	{rows, error} = readPlayers()
+	playerCount.textContent = error ? "#{rows.length} players"
 
-add = (name, fideid, elo) -> 
-	if name.length > NAME_LEN then name = name.slice 0,NAME_LEN
-	name = name.padEnd NAME_LEN,' '
-	"#{name} #{elo} #{fideid}".replaceAll " ", NBSP
-
-initialPlayers = [
-	add "Gunnar Hedin",1786911,2092
-	add "Axel Ornstein",1786911,2062
-	add "Henrik Strömbäck",1786911,2010
-	add "Stefan Engström",1786911,1977
-	add "Tomas Lindblad",1786911,1977
-	add "Lennart B Johansson",1786911,1949
-	add "Bo Ländin",1786911,1947
-	add "Andrzej Kamiński",1786911,1932
-	add "Rado Jovic",1786911,1930
-	add "Rune Evertsson",1786911,1915
-	add "Kjell Häggvik",1786911,1913
-	add "Susanna Berg Laachiri",1786911,1899
-	add "Olle Ålgars",1786911,1896
-	add "Peter Silins",1786911,1894
-	add "Leif Lundquist",1786911,1865
-	add "Lars-Åke Pettersson",1786911,1848
-	add "Sven-Åke Karlsson",1786911,1842
-	add "Ove Hartzell",1786911,1824
-	add "Dick Viklund",1786911,1821
-	add "Björn Löwgren",1786911,1820
-	add "Bo Franzén",1786911,1806
-	add "Hans Weström",1786911,1798
-	add "Johan Sterner",1786911,1791
-	add "Lars Ring",1786911,1785
-	add "Veine Gustavsson",1786911,1753
-	add "Lars Cederfeldt",1786911,1752
-	add "Sten Hellman",1786911,1729
-	add "Christer Johansson",1786911,1729
-	add "Magnus Karlsson",1786911,1724
-	add "Leonid Stolov",1786911,1695
-	add "Christer Nilsson",1786911,1694
-	add "Abbas Razavi",1786911,1688
-	add "Friedemann Stumpf",1786911,1670
-	add "Kent Sahlin",1786911,1660
-	add "Lars-Ivar Juntti",1786911,1588
-	add "Helge Bergström",1786911,1540
-	add "Arne Jansson",1786911,1539
-	add "Jouko Liistamo",1786911,1531
-	add "Ali Koç",1786911,1500
-	add "Mikael Lundberg",1786911,1600
-]
-
-export clear = -> players.length = 0
+export clear = ->
+	players.value = ""
+	updateCount()
 
 export initialize = ->
 
@@ -91,9 +49,6 @@ export initialize = ->
 	app.style.flexDirection = "column"
 	app.style.alignItems = "left"
 	app.style.textAlign = "center"
-
-	players = new Select 
-		items: initialPlayers
 
 	result = div class:'panel',
 		div {},
@@ -113,84 +68,23 @@ export initialize = ->
 				option "single round"
 				option "double round"
 		div {},
-			player = input placeholder:'FIDE id', type:"text", inputmode:"numeric", oninput:"this.value = this.value.replace(/[^0-9]/g, '')", style:"width:80px"
-			ins = button 'Insert'
-			del = button 'Delete'
-			playerCount = label "0 players"
+			label 'for':'player-list', 'ELO, FIDE id (optional) and name (tab-separated)'
+		div {},
+			players = textarea id:'player-list', rows:20, cols:48, wrap:'off', style:'max-width:100%'
+		div {},
+			playerCount = label role:'status', '0 players'
 
-		players.element
-		
 		div class:'bar',
 			btnClear = button id:'clear',    'Clear'
 			btnHelp = button id:'help',     'Help'
 			btnContinue = button id:'continue', 'Continue'
 
-	players.onCountChange = (count) -> playerCount.textContent = "#{count} players"
-	players.onCountChange players.element.children.length
-
-	player.addEventListener "keydown", (event) => if event.key == "Enter" then ins.click()
-
-	# Insert
-	ins.addEventListener 'click', -> 
-		p = await transfer player.value
-		if p.length < 4 then return 
-		if Array.from(players.element.children).some (child) -> -1 != child.innerText.indexOf player.value then return
-		players.add p
-
-		# Sök upp rätt FIDE id och sätt selectedIndex
-		for i in range players.element.children.length
-			line = players.element.children[i].innerText
-			if line.indexOf(player.value) >= 0 # .innerText
-				players.setSelectedIndex i
-
-		player.value = ""
-		player.focus()
-
-	del.addEventListener 'click', -> players.removeSelected()
-	btnClear.addEventListener 'click', -> players.clear()
-
-	players.setSelectedIndex players.element.children.length - 1
+	players.addEventListener 'input', updateCount
 	rounds.selectedIndex = 8
 	double.selectedIndex = 0
 
-	render app,result
-
-fetchShard = (fidenumber) ->
-	shard = "#{fidenumber}"
-	n = shard.length
-	if n < 4 then return ""
-	shard = shard.slice 0,3
-
-	try
-		filename = "./shards/#{shard}.json"
-		response = await fetch filename
-		members = await response.json()
-	catch error 
-		console.error 'Fel vid hämtning:', error
-
-	await members[fidenumber]
-
-getRating = (member) ->
-	pref = [[0,1,2],[1,2,0],[2,1,0]][speed.selectedIndex]
-	for x in pref
-		if member[x] > 0 then return member[x]
-	return "0000"
-
-transfer = (fidenumber) ->
-	fidenumber = fidenumber.trim()
-	if fidenumber == "" then return ""
-	member = await fetchShard fidenumber
-	# echo member
-	if member == undefined then return fidenumber
-	rating = getRating member
-	name = member[3]
-	if rating == undefined or name == undefined
-		fidenumber
-	else
-		arr = name.split ","
-		name = arr[0].toUpperCase() + arr[1]
-		name = name.slice 0,NAME_LEN
-		name.padEnd(NAME_LEN,NBSP) + " " + rating + " " + fidenumber
+	app.prepend result
+	result
 
 export init = -> # läs initiala uppgifter om turneringen
 
@@ -198,47 +92,25 @@ export init = -> # läs initiala uppgifter om turneringen
 	if city.value == null then return
 	if fed.value == null then return
 	if arb.value == null then return
-	if players.element.children.length < 4 then return
+	{rows, error} = readPlayers()
+	if error or rows.length < 4
+		playerCount.textContent = error ? "Enter at least four players."
+		players.focus()
+		return
 
-	settings.TITLE = title.value
-	settings.CITY = city.value
-	settings.FED = fed.value
-	settings.ARB = arb.value
+	maxRounds = if rows.length % 2 == 0 then rows.length - 1 else rows.length
+	if rounds.selectedIndex < 1 or rounds.selectedIndex > maxRounds
+		playerCount.textContent = "Choose between 1 and #{maxRounds} rounds for #{rows.length} players."
+		rounds.focus()
+		return
 
-	settings.GAMES = double.selectedIndex + 1
-	settings.ROUNDS = rounds.selectedIndex
-	settings.SPEED = speed.selectedIndex
+	tournamentSettings =
+		TITLE: title.value
+		CITY: city.value
+		FED: fed.value
+		ARB: arb.value
+		GAMES: double.selectedIndex + 1
+		ROUNDS: rounds.selectedIndex
+		SPEED: speed.selectedIndex
 
-	echo settings
-
-	global.rounds = null
-	global.players = []
-	persons = []
-
-	for option in players.element.children
-		persons.push option.textContent
-
-	persons.sort().reverse()
-
-	for person in persons
-		name = person.slice 0,NAME_LEN
-		name = name.replaceAll NBSP, ' '
-		name = name.trim()
-		elo = person.slice NAME_LEN+1, NAME_LEN+5
-		fideid = person.slice NAME_LEN+6
-		echo name,elo,fideid
-		global.players.push new Player global.players.length, name, elo, fideid
-
-	global.frirond = null
-
-	maxRounds = if global.players.length % 2 == 0 then global.players.length - 1 else global.players.length
-	if settings.ROUNDS > maxRounds then return # / 2 then return
-
-	if global.rounds == null then global.rounds = []
-
-	url = makeURL()
-	global.players = []
-	global.rounds = []
-
-	window.location.href = url
-	# echo 'window.location.href = url'
+	{settings: tournamentSettings, players: rows}
