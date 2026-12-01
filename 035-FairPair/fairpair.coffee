@@ -71,4 +71,4 @@ export class FairPair
 					@save a,b,'w','b',i,j
 				flip = not flip
 		echo 'accum',accum
-		@tables
+		@tables 
