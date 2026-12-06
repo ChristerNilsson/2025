@@ -13,7 +13,6 @@ export global =
 	currScreen : 'A' # one of A B C
 	currRound : 0
 	currTable : 0
-	currSort : '#' # one of # E N P R
 
 	frirond : null # ingen frirond. Annars index för frironden
 

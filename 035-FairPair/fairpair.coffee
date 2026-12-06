@@ -16,11 +16,32 @@ export class FairPair
 			edges = @makeEdges()
 			edmonds = new Edmonds edges
 			magic = edmonds.maxWeightMatching edges
+			if magic.length != @N or magic.some((opponent) -> opponent < 0)
+				@useRoundRobin()
+				break
 			@rounds.unshift @updatePlayers magic,r
 
 		for p in @players
 			delete p.opp
 			delete p.col
+
+	useRoundRobin : ->
+		@rounds = []
+		@matrix = ((if i == j then ' ' else '•' for j in range @N) for i in range @N)
+		for player in @players
+			player.opp = []
+			player.col = ''
+
+		order = range @N
+		for r in range @settings.ROUNDS
+			matching = Array @N
+			for board in range @N / 2
+				a = order[board]
+				b = order[@N - 1 - board]
+				matching[a] = b
+				matching[b] = a
+			@rounds.unshift @updatePlayers matching, r
+			order.splice 1, 0, order.pop()
 
 	makeEdges : ->
 		edges = [] 

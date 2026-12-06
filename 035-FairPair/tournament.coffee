@@ -2,7 +2,6 @@
 
 import {Player} from './player.js'
 import {FairPair} from './fairpair.js'
-import {performance} from './rating.js'
 import {echo,global,range,settings} from './global.js'
 import {initialize, init, clear} from './initialization.js'
 import {render, tag} from './fasthtml.js'
@@ -24,8 +23,8 @@ ALFABET = '123456789012345678901234567890123456789012345678901234567890123456789
 BYE = "BYE"
 
 KEYS = 
-	'ABC' : "? GAP A B C GAP ArrowLeft ArrowRight GAP I K".split ' '
-	'A' : "# N E P S R GAP J L".split ' '
+	'ABC' : "? GAP A B GAP ArrowLeft ArrowRight GAP I K".split ' '
+	'A' : "J L".split ' '
 	'B' : "ArrowUp ArrowDown GAP - 0 _ 1 + Delete".split ' '
 	'C' : "T".split ' '
  
@@ -48,12 +47,6 @@ TOOLTIPS =
 	'+' : "White unplayed win"
 	'Delete' : "Remove Result"
 	'ArrowDown' : "Next Table"
-	'#' : "Sort on id"
-	'N' : "Sort on Name" 
-	'E' : "Sort on Elo"
-	'P' : "Sort on Point"
-	'S' : "Sort on Score"
-	'R' : "Sort on PR"
 	'T' : "Create ELO Report (TRF)" 
 
 ## F U N K T I O N E R ##
@@ -101,31 +94,12 @@ changeTable = (delta) -> global.currTable = (global.currTable + delta) %% tableC
 convert = (input,a,b) -> # byt alla tecken i input som finns i a mot tecken med samma index i b
 	if input in a then b[a.indexOf input] else input # a och b är strängar
 
-createSortEvents = -> # Spelarlistan sorteras beroende på vilken kolumn man klickar på. # Name Elo P eller PR
-
-	ths = document.querySelectorAll '#players th'
-
-	for _th in ths
-		do (_th) ->
-			_th.addEventListener 'click', (event) ->
-				key = _th.textContent
-
-				for i in range settings.ROUNDS
-					if key == "#{i + 1}"
-						global.currRound = i
-						setScreen 'A'
-						setCursor()
-
-				if key == '#'    then global.currSort = '#'
-				if key == 'Name' then global.currSort = 'N'
-				if key == 'Elo'  then global.currSort = 'E'
-				if key == 'P'    then global.currSort = 'P'
-				if key == 'PR'   then global.currSort = 'R'
-				if key == 'S'    then global.currSort = 'S'
-
-				if key in ['#','Name','Elo','P','PR','S']
-					setScreen 'A'
-					setCursor()
+createRoundEvents = ->
+	for roundHeader in document.querySelectorAll '#players th.clickableCols'
+		roundHeader.addEventListener 'click', (event) ->
+			global.currRound = event.currentTarget.cellIndex - 3
+			setScreen 'A'
+			setCursor()
 
 createTRF = () ->
 	one = settings.ONE
@@ -199,6 +173,7 @@ export expand = (games, rounds) -> # make a double round from a single round
 handleKey = (key) ->
 
 	if key.length == 1 then key = key.toUpperCase()
+	if key == 'S' then return saveTournament()
 	if key == '?' then showHelp()
 
 	if key == 'ArrowLeft'  then changeRound -1
@@ -221,10 +196,6 @@ handleKey = (key) ->
 	if key == 'Y' then echo 'Dump', global
 	
 	if key == 'T' then createTRF()
-
-	if global.currScreen == 'A' and key in '#NEPRS' # then handleKey key
-		global.currSort = key
-		setScreen 'A'
 
 	if global.currScreen == 'A' then changeGroupSize key,'A'
 	if global.currScreen == 'B' then changeGroupSize key,'B'
@@ -259,7 +230,7 @@ saveTournament = ->
 		players: players
 		pairings: pairings
 		currRound: global.currRound
-		currSort: global.currSort
+		currSort: 'R'
 	json = JSON.stringify data, null, 2
 	json = json.replace /^( +"(?:white|black)": )\[\n([ \d,\n]+)\n +\]/gm, (match, key, values) ->
 		"#{key}[#{values.trim().replace(/\s+/g, ' ')}]"
@@ -304,22 +275,13 @@ setCursor = -> # Den gula bakgrunden uppdateras beroende på piltangenterna
 	if global.currScreen == 'A'
 		ths = document.querySelectorAll '#players th'
 		for _th,index in ths
-			echo global.currSort, _th.innerText
-			highlite = false
-			if index == global.currRound + 3 then highlite = true 
-
-			if global.currSort == '#' and _th.innerText == '#'    then highlite = true
-			if global.currSort == 'N' and _th.innerText == 'Name' then highlite = true
-			if global.currSort == 'E' and _th.innerText == 'Elo'  then highlite = true
-			if global.currSort == 'P' and _th.innerText == 'P'    then highlite = true
-			if global.currSort == 'R' and _th.innerText == 'PR'   then highlite = true
-			if global.currSort == 'S' and _th.innerText == 'S'    then highlite = true
+			highlite = index == global.currRound + 3
 
 			if highlite
 				bgColor = 'yellow'
 				color = 'black'
 			else
-				bgColor = '2f4f6f'
+				bgColor = '#2f4f6f'
 				color = 'white'
 			_th.style = "background-color:#{bgColor}; color:#{color};"
 
@@ -346,8 +308,7 @@ setMenuZone = (key,zone) ->
 		if key == 'GAP'
 			zone.appendChild span {style: "display: inline-block; width: 0.5rem;"}
 		else
-			# echo 'xxx',key,global.currSort
-			if key == global.currScreen or key == global.currSort
+			if key == global.currScreen
 				zone.appendChild span {class: 'pseudo-btn'}, skey
 			else
 				btn = button {title: TOOLTIPS[key]}, skey
@@ -408,7 +369,7 @@ setScreen = (letter) ->
 	document.getElementById('names').style.display   = if letter == 'C' then 'flex' else 'none'
 
 	setMenuZone "ABC", leftZone
-	leftZone.append button onclick: saveTournament, 'Save JSON'
+	leftZone.append button {onclick: saveTournament, title: 'Save tournament JSON'}, 'S'
 	setMenuZone letter, rightZone
 
 	document.getElementById('hdr').replaceChildren result
@@ -487,47 +448,27 @@ showNames = ->
 
 showPlayers = -> # Visa spelarlistan.
 
-	for player,i in global.players
-		player.update_P_and_PR global.longs,i
-
-	sortedPlayers = _.clone global.players
-
-	# Tag bort BYE om den finns.
-	if global.frirond != null then memory = _.first _.remove sortedPlayers, (item) -> item.name == BYE
-
-	sortedPlayers.sort (a, b) =>
-		echo global.currSort
-		if global.currSort == '#' then return a.id - b.id
-		if global.currSort == 'N' then return a.name.localeCompare b.name, "sv"
-		if global.currSort == 'E' then return b.elo - a.elo
-		if global.currSort == 'P' then return b.P - a.P 
-		if global.currSort == 'R' then return b.PR - a.PR
-		if global.currSort == 'S'
-			if b.score == a.score then return b.avg - a.avg else return b.score - a.score
+	sortedPlayers = (player for player in global.players when player.name != BYE)
+	for player in sortedPlayers
+		player.updatePerformance global.longs[player.id]
+	sortedPlayers.sort (a, b) -> b.PR - a.PR
 
 	groups = myChunk sortedPlayers, settings.A
-	# if _.last(groups).length == 1 and _.last(groups)[0].name == BYE then groups.pop()
 	container = document.getElementById 'players'
 	# container.className = 'groups'
 
 	tables = groups.map (group) =>
 		table {class:'group'},
 			thead {},
-				th {class: 'clickableCols'}, "#"
-				th {class: 'clickableCols'}, "Name"
-				th {class: 'clickableCols'}, "Elo"
+				th "#"
+				th "Name"
+				th "Elo"
 				for i in range global.rounds.length
 					th {class: 'clickableCols'}, "#{i + settings.ONE}"
-				th {class: 'clickableCols'}, "P"
-				th "n"
-				th {class: 'clickableCols'}, "S"
-				th "avg"
-				th {class: 'clickableCols'}, "PR"
+				th "PR"
 			tbody {},
 				group.map (player) =>
 					long = global.longs[player.id]
-					n = player.elos.length
-					if player.name == BYE then return null
 
 					tr {style:"height: 28px"}, # 27 ger ojämna höjder
 						td player.id + settings.ONE
@@ -546,15 +487,11 @@ showPlayers = -> # Visa spelarlistan.
 						for i in range long.length, global.rounds.length
 							td {style:"text-align:left"}
 
-						td {style:"text-align:right"}, player.P.toFixed 1
-						td {style:"text-align:center"}, n
-						td {style:"text-align:right"}, if n > 0 then (player.P / n).toFixed 3 else ""
-						td {style:"text-align:right"}, if n > 0 then player.avg.toFixed 1 else ""
-						td {style:"text-align:right"}, if n > 0 then player.PR.toFixed settings.DECIMALS else ""
+						td {style:"text-align:right"}, player.PR.toFixed settings.DECIMALS
 
 	render container, tables
 
-	createSortEvents()
+	createRoundEvents()
 
 showTables = -> # Visa bordslistan
 	if global.rounds.length == 0 then return
@@ -613,7 +550,7 @@ openTournament = (data, create = false) ->
 	unless create
 		valid Array.isArray(pairings) and pairings.length == roundCount
 		savedRounds = for pairing in pairings
-			valid pairing?
+			valid pairing? 
 			{white, black, results} = pairing
 			valid Array.isArray(white) and Array.isArray(black)
 			valid white.length == boardCount and black.length == boardCount
@@ -622,7 +559,7 @@ openTournament = (data, create = false) ->
 			for index in white.concat black
 				valid Number.isInteger(index) and 0 <= index < 2 * boardCount and not seen.has(index)
 				seen.add index
-			([w, black[i]] for w, i in white)
+			([w, black[i]] for w, i in white) 
 		savedResults = (pairing.results.split('') for pairing in pairings)
 
 	for key, max of {ONE: 1, SORT: 1, DECIMALS: 6, A: players.length, B: boardCount, C: boardCount} when saved[key]?
@@ -644,7 +581,6 @@ openTournament = (data, create = false) ->
 		global.players.push new Player players.length, BYE, '0000', '0'
 
 	global.currRound = currRound
-	global.currSort = currSort
 	global.rounds = savedRounds ? expand(settings.GAMES, new FairPair(global.players, settings).rounds)
 	global.results = savedResults ? (Array(boardCount).fill('x') for r in range roundCount)
 	setByeResults()

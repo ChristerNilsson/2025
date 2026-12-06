@@ -24,14 +24,21 @@ readPlayers = ->
 	rows = []
 	firstRow = true
 	for line, index in players.value.split /\r?\n/ when line.trim()
-		columns = line.split('\t').map (column) -> column.trim()
-		isHeader = firstRow and columns.join('\t').toLowerCase() == 'elo\tfide-id\tnamn'
+		isHeader = firstRow and /^elo\s*([,;\t])\s*fide-id\s*\1\s*namn$/i.test(line.trim())
 		firstRow = false
 		continue if isHeader
-		[elo, fideid, name] = columns
-		unless columns.length == 3 and /^\d{1,4}$/.test(elo) and /^\d*$/.test(fideid) and name
-			return {rows, error: "Line #{index + 1}: enter ELO, FIDE id and name, separated by tabs."}
-		rows.push {elo, fideid, name}
+		match = /^\s*(\d{0,4}) *([,;\t]) *(\d*) *\2(.*)$/.exec line
+		unless match
+			return {rows, error: "Line #{index + 1}: enter Elo, FIDE id and name, separated by commas, semicolons or tabs."}
+		[, elo, separator, fideid, name] = match
+		name = name.trim()
+		if separator == ',' and /^"(?:[^\"]|"")*"$/.test name
+			name = name.slice(1, -1).replace /""/g, '"'
+		else if name.includes separator
+			name = ''
+		unless name.trim()
+			return {rows, error: "Line #{index + 1}: enter a player name. Put CSV names containing commas in double quotes."}
+		rows.push {elo: elo or '0', fideid, name}
 	{rows}
 
 updateCount = ->
@@ -43,6 +50,30 @@ export clear = ->
 	updateCount()
 
 export initialize = ->
+
+	printStyle = document.createElement 'style'
+	printStyle.textContent = '''
+		@media print {
+			.no-print {
+				display: none !important;
+			}
+			table {
+				-webkit-print-color-adjust: exact;
+				print-color-adjust: exact;
+			}
+			th {
+				color: #fff !important;
+				background-color: #2f4f6f !important;
+			}
+		}
+	'''
+	document.head.appendChild printStyle
+
+	unless document.querySelector 'link[rel="icon"]'
+		icon = document.createElement 'link'
+		icon.rel = 'icon'
+		icon.href = 'data:image/svg+xml,' + encodeURIComponent '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="5" fill="#2f4f6f"/><path fill="#fff" d="M8 7h4v5h2V7h4v5h2V7h4v8l-3 3v6h3v3H8v-3h3v-6l-3-3z"/></svg>'
+		document.head.appendChild icon
 
 	app = document.getElementById "app"
 	app.style.display = "flex"
@@ -68,7 +99,7 @@ export initialize = ->
 				option "single round"
 				option "double round"
 		div {},
-			label 'for':'player-list', 'ELO, FIDE id (optional) and name (tab-separated)'
+			label 'for':'player-list', 'Elo and FIDE id (both optional), then name. Separate fields with commas, semicolons or tabs.'
 		div {},
 			players = textarea id:'player-list', rows:20, cols:48, wrap:'off', style:'max-width:100%'
 		div {},
@@ -105,7 +136,7 @@ export init = -> # läs initiala uppgifter om turneringen
 		return
 
 	tournamentSettings =
-		TITLE: title.value
+		TITLE: title.value 
 		CITY: city.value
 		FED: fed.value
 		ARB: arb.value
