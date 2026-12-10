@@ -915,6 +915,51 @@ function showAllTables() {
   return render(document.getElementById('tables'), pages);
 }
 
+function makePortraitDiploma(svg) {
+  const extraHeight = 840;
+  svg.setAttribute('viewBox', '0 0 1188 1680');
+
+  for (const frame of svg.querySelectorAll(':scope > rect[height]:not([y="175"])')) {
+    frame.setAttribute('height', Number(frame.getAttribute('height')) + extraHeight);
+  }
+  for (const corner of svg.querySelectorAll(':scope > g > path[d^="M44 796"], :scope > g > path[d^="M1144 796"], :scope > g > text[y="780"]')) {
+    corner.setAttribute('transform', `translate(0 ${extraHeight})`);
+  }
+
+  const positions = {
+    'text#club': 157,
+    'text[y="155"]': 305,
+    'rect[y="175"]': 360,
+    'text[y="340"]': 642,
+    'text#name': 772,
+    'text#award': 950,
+    'text#tournament': 1034,
+    'text#detail': 1102,
+    'text#date, text#signature': 1390,
+    'text[y="729"]': 1440,
+    'text#footer': 1570
+  };
+  for (const [selector, y] of Object.entries(positions)) {
+    for (const element of svg.querySelectorAll(selector)) {
+      element.setAttribute('y', y);
+    }
+  }
+
+  const offsets = {
+    'path[d^="M310 172"]': 150,
+    ':scope > g > use': 185,
+    'path[d^="M200 435"]': 385,
+    'path[d^="M410 620"], path[d^="M594 610"]': 575,
+    'path[d^="M125 703"]': 705
+  };
+  for (const [selector, offset] of Object.entries(offsets)) {
+    for (const element of svg.querySelectorAll(selector)) {
+      const transform = element.getAttribute('transform') ?? '';
+      element.setAttribute('transform', `translate(0 ${offset}) ${transform}`.trim());
+    }
+  }
+}
+
 async function showDiplomas(preview) {
   if (global.results.some(results => results.includes('x'))) {
     preview.textContent = 'Registrera alla resultat för att visa diplom och slutställning.';
@@ -929,6 +974,7 @@ async function showDiplomas(preview) {
     const documentTemplate = new DOMParser().parseFromString(await response.text(), 'text/html');
     const template = documentTemplate.querySelector('svg#diplom');
     if (!template) throw new Error('Missing diploma SVG');
+    makePortraitDiploma(template);
 
     const players = rankedPlayers();
     const section = tag('section');

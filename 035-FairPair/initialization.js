@@ -128,8 +128,12 @@ export var initialize = function() {
 	margin: auto;
 }
 @page diploma-sheet {
-	size: A4 landscape;
+	size: A4 portrait;
 	margin: 10mm;
+}
+@page diploma-front {
+	size: A4 portrait;
+	margin: 0;
 }
 @media print {
 	.no-print {
@@ -152,6 +156,13 @@ export var initialize = function() {
 	body:has(.diploma-page) :is(#hdr, #info, .bar) {
 		display: none !important;
 	}
+	body:has(.diploma-page),
+	body:has(.diploma-page) #tables,
+	.diploma-preview,
+	.diploma-page,
+	.diploma-page img {
+		margin: 0;
+	}
 	.round-print-page + .round-print-page {
 		break-before: page;
 	}
@@ -169,19 +180,19 @@ export var initialize = function() {
 	.diploma-page {
 		page: diploma-sheet;
 	}
-	.diploma-pair + .diploma-pair,
-	.diploma-page + .diploma-page {
-		break-before: page;
+	.diploma-page:not(.diploma-standings) {
+		page: diploma-front;
+		break-inside: avoid;
 	}
 	.diploma-page img {
-		max-width: 268mm;
-		margin: auto;
+		width: 210mm;
+		max-height: 297mm;
 	}
 	.diploma-standings {
 		display: grid;
 		place-items: center;
 		width: 100%;
-		height: 189mm;
+		height: 276mm;
 		break-inside: avoid;
 		contain: paint;
 		overflow: hidden;
@@ -189,9 +200,8 @@ export var initialize = function() {
 	}
 	.diploma-standings-content {
 		display: inline-block;
-		width: 189mm;
+		width: 100%;
 		break-inside: avoid;
-		transform: rotate(90deg);
 	}
 	.diploma-standings .group td:nth-child(2) {
 		white-space: normal;
