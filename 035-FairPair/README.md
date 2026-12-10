@@ -68,3 +68,7 @@ As elo variation using FairPair is tight, this should not be a problem.
 
 ## Make TRF file
 
+## Teknisk info
+
+Spelare med 100% eller 0% hanteras nu genom att lägga till en virtuell remi mot sig själv.
+Detta inträffar bara i sista ronden eftersom tidigare PR ges av sannolikheterna att vinna varje parti.

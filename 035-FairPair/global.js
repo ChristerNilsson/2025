@@ -20,8 +20,6 @@ export var global = {
 
 export var settings = {
   TITLE: 'No Title',
-  CITY: 'No City',
-  FED: 'SWE',
   ARB: "",
   GAMES: 1, // antal partier per rond
   ROUNDS: 0, // antal ronder

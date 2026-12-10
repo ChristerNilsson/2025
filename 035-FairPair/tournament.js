@@ -22,7 +22,8 @@ import {
 import {
   initialize,
   init,
-  clear
+  clear,
+  diplomaDefaults
 } from './initialization.js';
 
 import {
@@ -57,11 +58,12 @@ ALFABET = '123456789012345678901234567890123456789012345678901234567890123456789
 BYE = "BYE";
 
 KEYS = {
-  'ABC': "? GAP A B P GAP ArrowLeft ArrowRight GAP I K".split(' '),
+  'ABC': "? GAP A B P D GAP ArrowLeft ArrowRight GAP I K".split(' '),
   'A': "J L".split(' '),
   'B': "ArrowUp ArrowDown GAP - 0 _ 1 + Delete".split(' '),
   'C': "T".split(' '),
-  'P': []
+  'P': [],
+  'D': []
 };
 
 TOOLTIPS = {
@@ -69,6 +71,7 @@ TOOLTIPS = {
   'A': "Standings",
   'B': "Tables",
   'P': "All round tables for printing",
+  'D': "Diplom",
   'C': "Names",
   'ArrowLeft': "Previous Round",
   'J': "Fewer PR decimals",
@@ -181,8 +184,6 @@ createTRF = function() {
   echo(global.longs);
   lines = [];
   lines.push(`012 ${settings.TITLE}`);
-  lines.push(`022 ${settings.CITY}`);
-  lines.push(`032 ${settings.FED}`);
   lines.push("092 swiss"); // för att kunna visa korsvis i Swiss Manager
   lines.push(`102 ${settings.ARB}`);
   lines.push("122 " + "134"[settings.SPEED]);
@@ -352,6 +353,9 @@ handleKey = function(key) {
   }
   if (key === 'P') {
     setScreen('P');
+  }
+  if (key === 'D') {
+    setScreen('D');
   }
   return setCursor(); // global.currRound, global.currTable
 };
@@ -642,6 +646,11 @@ setScreen = function(letter) {
   if (letter === 'P') {
     showAllTables();
   }
+  if (letter === 'D') {
+    const preview = div({class: 'diploma-preview'});
+    render(document.getElementById('tables'), preview);
+    showDiplomas(preview);
+  }
   if (letter === 'C') {
     showNames();
   }
@@ -666,7 +675,7 @@ setScreen = function(letter) {
     class: 'zone right'
   })), _header ? h3(_header) : null);
   document.getElementById('players').style.display = letter === 'A' ? 'flex' : 'none';
-  document.getElementById('tables').style.display = letter === 'P' ? 'block' : letter === 'B' ? 'flex' : 'none';
+  document.getElementById('tables').style.display = ['P', 'D'].includes(letter) ? 'block' : letter === 'B' ? 'flex' : 'none';
   document.getElementById('names').style.display = letter === 'C' ? 'flex' : 'none';
   setMenuZone("ABC", leftZone);
   leftZone.append(button({
@@ -793,8 +802,20 @@ showNames = function() {
   return render(container, tables);
 };
 
+function rankedPlayers() {
+  const players = global.players.filter(player => player.name !== BYE);
+  for (const player of players) {
+    player.updatePerformance(global.longs[player.id]);
+  }
+  return players.sort((a, b) => b.PR - a.PR);
+}
+
 showPlayers = function() { // Visa spelarlistan.
-  var container, groups, j, len, player, sortedPlayers, tables;
+  render(document.getElementById('players'), standingsTables(rankedPlayers(), settings.A));
+  return createRoundEvents();
+};
+
+function standingsTables(sortedPlayers, groupCount) {
   const nextRound = global.results.findIndex(results => results.includes('x'));
   const nextBoards = [];
   if (nextRound !== -1) {
@@ -804,29 +825,7 @@ showPlayers = function() { // Visa spelarlistan.
       nextBoards[black] = `${board} B`;
     });
   }
-  sortedPlayers = (function() {
-    var j, len, ref, results1;
-    ref = global.players;
-    results1 = [];
-    for (j = 0, len = ref.length; j < len; j++) {
-      player = ref[j];
-      if (player.name !== BYE) {
-        results1.push(player);
-      }
-    }
-    return results1;
-  })();
-  for (j = 0, len = sortedPlayers.length; j < len; j++) {
-    player = sortedPlayers[j];
-    player.updatePerformance(global.longs[player.id]);
-  }
-  sortedPlayers.sort(function(a, b) {
-    return b.PR - a.PR;
-  });
-  groups = myChunk(sortedPlayers, settings.A);
-  container = document.getElementById('players');
-  // container.className = 'groups'
-  tables = groups.map((group) => {
+  return myChunk(sortedPlayers, groupCount).map((group) => {
     var i;
     return table({
       class: 'group'
@@ -884,9 +883,7 @@ showPlayers = function() { // Visa spelarlistan.
       }, player.PR.toFixed(settings.DECIMALS)), nextRound !== -1 ? td(nextBoards[player.id]) : null);
     })));
   });
-  render(container, tables);
-  return createRoundEvents();
-};
+}
 
 function renderRoundTables(roundIndex, groupCount, interactive) {
   let offset = 0;
@@ -916,6 +913,62 @@ function showAllTables() {
     div({class: 'groups'}, renderRoundTables(roundIndex, Math.ceil(round.length / 36), false))
   ));
   return render(document.getElementById('tables'), pages);
+}
+
+async function showDiplomas(preview) {
+  if (global.results.some(results => results.includes('x'))) {
+    preview.textContent = 'Registrera alla resultat för att visa diplom och slutställning.';
+    return;
+  }
+
+  preview.setAttribute('role', 'status');
+  preview.textContent = 'Laddar diplommallen…';
+  try {
+    const response = await fetch(new URL('./schackdiplom-v2.html', import.meta.url));
+    if (!response.ok) throw new Error(`Diploma template: ${response.status}`);
+    const documentTemplate = new DOMParser().parseFromString(await response.text(), 'text/html');
+    const template = documentTemplate.querySelector('svg#diplom');
+    if (!template) throw new Error('Missing diploma SVG');
+
+    const players = rankedPlayers();
+    const section = tag('section');
+    const image = tag('img');
+    const serializer = new XMLSerializer();
+    const awards = ['Första pris', 'Andra pris', 'Tredje pris'];
+    const standings = section({class: 'diploma-page diploma-standings'},
+      div({class: 'diploma-standings-content'},
+        h3(`Slutställning · ${settings.TITLE}`),
+        standingsTables(players, 1)
+      )
+    );
+    const pairs = players.slice(0, 3).map((player, index) => {
+      const diploma = template.cloneNode(true);
+      const fields = {
+        name: player.name,
+        award: awards[index],
+        tournament: settings.TITLE,
+        detail: `Prestandarating ${player.PR.toFixed(settings.DECIMALS)}`,
+        club: settings.ORGANIZER,
+        date: settings.DIPLOMA_DATE,
+        signature: settings.ARB,
+        role: settings.ARB ? 'Tävlingsledare' : '',
+        footer: settings.DIPLOMA_LINK
+      };
+      for (const [id, value] of Object.entries(fields)) {
+        diploma.querySelector(`#${id}`).textContent = value;
+      }
+      const src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(serializer.serializeToString(diploma))}`;
+      return div({class: 'diploma-pair'},
+        section({class: 'diploma-page'}, image({src, alt: `${documentTemplate.title} · ${player.name}`})),
+        standings.cloneNode(true)
+      );
+    });
+    preview.removeAttribute('role');
+    render(preview, pairs);
+  } catch (error) {
+    console.error(error);
+    preview.textContent = 'Det gick inte att läsa diplommallen.';
+  }
 }
 
 tableCount = function() {
@@ -952,7 +1005,7 @@ openTournament = function(data, create = false) {
     currSort = '#'
   } = data);
   valid((saved != null) && Array.isArray(players) && players.length >= 4);
-  ref = ['TITLE', 'CITY', 'FED', 'ARB'];
+  ref = ['TITLE', 'ARB'];
   for (j = 0, len = ref.length; j < len; j++) {
     key = ref[j];
     valid(typeof saved[key] === 'string');
@@ -1034,12 +1087,15 @@ openTournament = function(data, create = false) {
     min = key === 'A' || key === 'B' || key === 'C' ? 1 : 0;
     valid(Number.isInteger(saved[key]) && (min <= (ref4 = saved[key]) && ref4 <= max));
   }
-  ref5 = ['TITLE', 'CITY', 'FED', 'ARB', 'GAMES', 'ROUNDS', 'SPEED', 'ONE', 'SORT', 'DECIMALS', 'A', 'B', 'C'];
+  ref5 = ['TITLE', 'ARB', 'GAMES', 'ROUNDS', 'SPEED', 'ONE', 'SORT', 'DECIMALS', 'A', 'B', 'C'];
   for (l = 0, len2 = ref5.length; l < len2; l++) {
     key = ref5[l];
     if (saved[key] != null) {
       settings[key] = saved[key];
     }
+  }
+  for (const field of ['ORGANIZER', 'DIPLOMA_LINK', 'DIPLOMA_DATE']) {
+    settings[field] = typeof saved[field] === 'string' ? saved[field] : diplomaDefaults[field];
   }
   players = players.slice();
   if (create && settings.SORT === 1) {
