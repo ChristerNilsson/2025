@@ -197,6 +197,15 @@ export var FairPair = class FairPair {
       }
     }
     echo('accum', accum);
+    this.tables.sort(([whiteA, blackA], [whiteB, blackB]) => {
+      const a = [this.players[whiteA], this.players[blackA]];
+      const b = [this.players[whiteB], this.players[blackB]];
+      const byeA = a.some(player => player.name === 'BYE');
+      const byeB = b.some(player => player.name === 'BYE');
+      const eloA = Number(a[0].elo) + Number(a[1].elo);
+      const eloB = Number(b[0].elo) + Number(b[1].elo);
+      return Number(byeA) - Number(byeB) || eloB - eloA;
+    });
     return this.tables;
   }
 

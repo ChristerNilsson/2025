@@ -23,7 +23,8 @@ import {
   initialize,
   init,
   clear,
-  diplomaDefaults
+  diplomaDefaults,
+  setupField
 } from './initialization.js';
 
 import {
@@ -67,35 +68,35 @@ KEYS = {
 };
 
 TOOLTIPS = {
-  '?': "Help",
-  'A': "Standings",
-  'B': "Tables",
-  'P': "All round tables for printing",
+  '?': "Hjälp",
+  'A': "Ställning",
+  'B': "Bordslista",
+  'P': "Alla bordslistor för utskrift",
   'D': "Diplom",
-  'C': "Names",
-  'ArrowLeft': "Previous Round",
-  'J': "Fewer PR decimals",
-  'L': "More PR decimals",
-  'ArrowRight': "Next Round",
-  'I': "Fewer Groups",
-  'K': "More Groups",
-  'ArrowUp': "Previous Table",
-  '-': "White unplayed loss",
-  '0': "White Loss",
-  '_': "Draw",
-  '1': "White Win",
-  '+': "White unplayed win",
-  'Delete': "Remove Result",
-  'ArrowDown': "Next Table",
-  'T': "Create ELO Report (TRF)"
+  'C': "Namnlista",
+  'ArrowLeft': "Föregående rond",
+  'J': "Färre decimaler i prestandaratingen",
+  'L': "Fler decimaler i prestandaratingen",
+  'ArrowRight': "Nästa rond",
+  'I': "Färre grupper",
+  'K': "Fler grupper",
+  'ArrowUp': "Föregående bord",
+  '-': "Vit förlorar på walkover",
+  '0': "Vit förlorar",
+  '_': "Remi",
+  '1': "Vit vinner",
+  '+': "Vit vinner på walkover",
+  'Delete': "Ta bort resultat",
+  'ArrowDown': "Nästa bord",
+  'T': "Skapa Elo-rapport (TRF)"
 };
 
 
 //# F U N K T I O N E R ##
 addBord = function(bord, res, c0, c1, interactive) {
   var color, f, svart, svart_elo, vit, vit_elo;
-  vit = global.players[c0].name;
-  svart = global.players[c1].name;
+  vit = c0 === global.frirond ? 'Frirond' : global.players[c0].name;
+  svart = c1 === global.frirond ? 'Frirond' : global.players[c1].name;
   vit_elo = global.players[c0].elo;
   svart_elo = global.players[c1].elo;
   color = interactive && bord === global.currTable ? 'yellow' : 'white';
@@ -655,13 +656,13 @@ setScreen = function(letter) {
     showNames();
   }
   if (letter === 'A') {
-    _header = "Standings for " + settings.TITLE;
+    _header = `Ställning · ${settings.TITLE}`;
   }
   if (letter === 'B') {
-    _header = `Tables round ${global.currRound + settings.ONE} for ${settings.TITLE}`;
+    _header = `Bordslista för rond ${global.currRound + settings.ONE} · ${settings.TITLE}`;
   }
   if (letter === 'C') {
-    _header = `Names round ${global.currRound + settings.ONE}`;
+    _header = `Namnlista för rond ${global.currRound + settings.ONE}`;
   }
   result = div({}, header({
     class: "menu no-print",
@@ -680,7 +681,7 @@ setScreen = function(letter) {
   setMenuZone("ABC", leftZone);
   leftZone.append(button({
     onclick: saveTournament,
-    title: 'Save tournament JSON'
+    title: 'Spara turnering som JSON'
   }, 'S'));
   setMenuZone(letter, rightZone);
   return document.getElementById('hdr').replaceChildren(result);
@@ -775,10 +776,10 @@ showNames = function() {
     pw = [global.players[w].name, `${i + settings.ONE} • W`];
     pb = [global.players[b].name, `${i + settings.ONE} • B`];
     if (pw[0] === BYE) {
-      pb[1] = BYE;
+      pb[1] = 'Frirond';
       persons.push(pb);
     } else if (pb[0] === BYE) {
-      pw[1] = BYE;
+      pw[1] = 'Frirond';
       persons.push(pw);
     } else {
       persons.push(pw);
@@ -790,7 +791,7 @@ showNames = function() {
   tables = groups.map(function(group) {
     return table({
       class: 'group'
-    }, thead({}, tr({}, th("Name"), th("Table"))), tbody({}, group.map(function(p) {
+    }, thead({}, tr({}, th("Namn"), th("Bord"))), tbody({}, group.map(function(p) {
       return tr({}, td({
         style: "text-align:left"
       }, p[0]), td({
@@ -829,7 +830,7 @@ function standingsTables(sortedPlayers, groupCount) {
     var i;
     return table({
       class: 'group'
-    }, thead({}, th("#"), th("Name"), th("Elo"), (function() {
+    }, thead({}, th("#"), th("Namn"), th("Elo"), (function() {
       var k, len1, ref, results1;
       ref = range(global.rounds.length);
       results1 = [];
@@ -840,7 +841,7 @@ function standingsTables(sortedPlayers, groupCount) {
         }, `${i + settings.ONE}`));
       }
       return results1;
-    })(), th("PR"), nextRound !== -1 ? th("Next") : null), tbody({}, group.map((player) => {
+    })(), th({title: 'Prestandarating'}, "PR"), nextRound !== -1 ? th("Nästa") : null), tbody({}, group.map((player) => {
       var attr, b, color, long, opponent, result, w;
       long = global.longs[player.id];
       return tr({
@@ -890,7 +891,7 @@ function renderRoundTables(roundIndex, groupCount, interactive) {
   return myChunk(global.rounds[roundIndex], groupCount).map(group => {
     const roundTable = table({
       class: interactive ? 'group clickableRows' : 'group'
-    }, thead({}, th("Table"), th("White"), th("Elo"), th("Result"), th("Elo"), th("Black")), tbody({}, group.map(function([w, b], iTable) {
+    }, thead({}, th("Bord"), th("Vit"), th("Elo"), th("Resultat"), th("Elo"), th("Svart")), tbody({}, group.map(function([w, b], iTable) {
       const board = offset + iTable;
       return addBord(board, global.results[roundIndex][board], w, b, interactive);
     })));
@@ -909,7 +910,7 @@ showTables = function() { // Visa bordslistan
 function showAllTables() {
   const section = tag('section');
   const pages = global.rounds.map((round, roundIndex) => section({class: 'round-print-page'},
-    h3(`Tables round ${roundIndex + settings.ONE} for ${settings.TITLE}`),
+    h3(`Bordslista för rond ${roundIndex + settings.ONE} · ${settings.TITLE}`),
     div({class: 'groups'}, renderRoundTables(roundIndex, Math.ceil(round.length / 36), false))
   ));
   return render(document.getElementById('tables'), pages);
@@ -1215,12 +1216,12 @@ showSetup = function(message = '') {
   picker = tag('input')({
     type: 'file',
     accept: '.json,application/json',
-    'aria-label': 'Open tournament JSON'
+    'aria-label': 'Öppna turnering'
   });
   status = div({
     role: 'status'
   }, message);
-  panel.prepend(div({}, tag('label')({}, 'Open tournament JSON ', picker), status));
+  panel.prepend(setupField('Öppna turnering', picker), status);
   open = function(data, create = false) {
     openTournament(data, create);
     return panel.remove();
@@ -1236,7 +1237,7 @@ showSetup = function(message = '') {
       content = (await file.text());
       return open(JSON.parse(content));
     } catch (error) {
-      status.textContent = 'Could not open the tournament JSON file.';
+      status.textContent = 'Det gick inte att öppna turneringsfilen.';
       return picker.value = '';
     } finally {
       picker.disabled = false;
@@ -1257,7 +1258,7 @@ showSetup = function(message = '') {
       open(data, true);
       return saveTournament();
     } catch (error) {
-      return status.textContent = 'Could not create the tournament.';
+      return status.textContent = 'Det gick inte att skapa turneringen.';
     }
   });
 };

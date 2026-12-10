@@ -18,8 +18,21 @@ export const diplomaDefaults = {
 
 let organizer, diplomaLink, diplomaDate;
 
-function diplomaField(caption, field) {
-  return div({}, label({}, `${caption} `, field));
+const examplePlayers = [
+  '2100,Anna Berg',
+  '2040,Erik Lind',
+  '1980,Sara Lund',
+  '1920,Johan Holm',
+  '1860,Eva Ek',
+  '1800,Martin Dahl',
+  '1740,Lisa Nyström',
+  '1680,Oskar Sand',
+  '1620,Maria Strand',
+  '1560,Axel Sjöberg'
+].join('\n');
+
+export function setupField(caption, field) {
+  return label({class: 'setup-field'}, tag('span')({}, caption), field);
 }
 
 div = tag("div");
@@ -60,19 +73,19 @@ readPlayers = function() {
     if (!(line.trim())) {
       continue;
     }
-    isHeader = firstRow && /^elo\s*([,;\t])\s*fide-id\s*\1\s*namn$/i.test(line.trim());
+    isHeader = firstRow && /^elo\s*([,;\t])\s*namn(?:\s*(?:\[\s*\1\s*fide-?id\s*\]|\1\s*(?:fide-?id|\[fide-?id\])))?$/i.test(line.trim());
     firstRow = false;
     if (isHeader) {
       continue;
     }
-    match = /^\s*(\d{0,4}) *([,;\t]) *(\d*) *\2(.*)$/.exec(line);
+    match = /^ *(\d{0,4}) *([,;\t]) *(.*?)(?:\2 *(\d*) *)?$/.exec(line);
     if (!match) {
       return {
         rows,
-        error: `Line ${index + 1}: enter Elo, FIDE id and name, separated by commas, semicolons or tabs.`
+        error: `Rad ${index + 1}: Ange Elo, namn och eventuellt FIDE-id.`
       };
     }
-    [, elo, separator, fideid, name] = match;
+    [, elo, separator, name, fideid = ''] = match;
     name = name.trim();
     if (separator === ',' && /^"(?:[^\"]|"")*"$/.test(name)) {
       name = name.slice(1, -1).replace(/""/g, '"');
@@ -82,7 +95,7 @@ readPlayers = function() {
     if (!name.trim()) {
       return {
         rows,
-        error: `Line ${index + 1}: enter a player name. Put CSV names containing commas in double quotes.`
+        error: `Rad ${index + 1}: Ange spelarens namn. Sätt namn som innehåller kommatecken inom citattecken i CSV.`
       };
     }
     rows.push({
@@ -97,7 +110,7 @@ readPlayers = function() {
 updateCount = function() {
   var error, rows;
   ({rows, error} = readPlayers());
-  return playerCount.textContent = error != null ? error : `${rows.length} players`;
+  return playerCount.textContent = error != null ? error : `${rows.length} spelare`;
 };
 
 export var clear = function() {
@@ -109,6 +122,21 @@ export var initialize = function() {
   var app, btnClear, btnContinue, btnHelp, icon, printStyle, r, result;
   printStyle = document.createElement('style');
   printStyle.textContent = `
+.setup-field {
+	display: grid;
+	grid-template-columns: minmax(6.5rem, 8rem) minmax(0, 18rem);
+	gap: .5rem;
+	align-items: baseline;
+	text-align: left;
+}
+.setup-field > span:first-child {
+	text-align: right;
+}
+.setup-field > :is(input, select, textarea) {
+	min-width: 0;
+	max-width: 100%;
+	margin-left: 0;
+}
 .diploma-pair {
 	display: grid;
 	grid-template-columns: repeat(auto-fit, minmax(min(100%, 28rem), 1fr));
@@ -229,44 +257,43 @@ export var initialize = function() {
   app.style.textAlign = "center";
   result = div({
     class: 'panel'
-  }, div({}, title = input({
-    placeholder: 'Title',
-    value: 'Julblixten 2026',
-    style: "width:286px"
-  })),
-  diplomaField('Arrangör', organizer = input({type: 'text', value: diplomaDefaults.ORGANIZER})),
-  diplomaField('Tävlingsledare', arb = input({type: 'text', value: diplomaDefaults.ARB})),
-  diplomaField('Länk', diplomaLink = input({type: 'text', value: diplomaDefaults.DIPLOMA_LINK})),
-  diplomaField('Datum', diplomaDate = input({type: 'text', value: diplomaDefaults.DIPLOMA_DATE})),
-  div({}, speed = select({}, option("Classic"), option("Rapid"), option("Blitz")), rounds = select({}, (function() {
+  }, setupField('Turnering', title = input({value: 'Julblixten 2026'})),
+  setupField('Arrangör', organizer = input({type: 'text', value: diplomaDefaults.ORGANIZER})),
+  setupField('Tävlingsledare', arb = input({type: 'text', value: diplomaDefaults.ARB})),
+  setupField('Länk', diplomaLink = input({type: 'text', value: diplomaDefaults.DIPLOMA_LINK})),
+  setupField('Datum', diplomaDate = input({type: 'text', value: diplomaDefaults.DIPLOMA_DATE})),
+  setupField('Spelform', speed = select({}, option('Långparti'), option('Snabbschack'), option('Blixt'))),
+  setupField('Antal ronder', rounds = select({}, (function() {
     var i, len, ref, results;
     ref = range(39);
     results = [];
     for (i = 0, len = ref.length; i < len; i++) {
       r = ref[i];
-      results.push(option(`${r} rounds`));
+      results.push(option(r));
     }
     return results;
-  })()), double = select({}, option("single round"), option("double round"))), div({}, label({
-    'for': 'player-list'
-  }, 'Elo and FIDE id (both optional), then name. Separate fields with commas, semicolons or tabs.')), div({}, players = textarea({
+  })())), setupField('Partier per rond', double = select({}, option('Ett'), option('Två'))),
+  setupField('Spelare', players = textarea({
     id: 'player-list',
+    placeholder: 'elo,namn[,fideid]',
     rows: 20,
     cols: 48,
     wrap: 'off',
     style: 'max-width:100%'
   })), div({}, playerCount = label({
     role: 'status'
-  }, '0 players')), div({
+  }, '0 spelare')), div({
     class: 'bar'
   }, btnClear = button({
     id: 'clear'
-  }, 'Clear'), btnHelp = button({
+  }, 'Rensa'), btnHelp = button({
     id: 'help'
-  }, 'Help'), btnContinue = button({
+  }, 'Hjälp'), btnContinue = button({
     id: 'continue'
-  }, 'Continue')));
+  }, 'Fortsätt')));
+  players.value = examplePlayers;
   players.addEventListener('input', updateCount);
+  updateCount();
   speed.selectedIndex = 1;
   rounds.selectedIndex = 6;
   double.selectedIndex = 0;
@@ -284,13 +311,13 @@ export var init = function() { // läs initiala uppgifter om turneringen
   }
   ({rows, error} = readPlayers());
   if (error || rows.length < 4) {
-    playerCount.textContent = error != null ? error : "Enter at least four players.";
+    playerCount.textContent = error != null ? error : 'Ange minst fyra spelare.';
     players.focus();
     return;
   }
   maxRounds = rows.length % 2 === 0 ? rows.length - 1 : rows.length;
   if (rounds.selectedIndex < 1 || rounds.selectedIndex > maxRounds) {
-    playerCount.textContent = `Choose between 1 and ${maxRounds} rounds for ${rows.length} players.`;
+    playerCount.textContent = `Välj mellan 1 och ${maxRounds} ronder för ${rows.length} spelare.`;
     rounds.focus();
     return;
   }
