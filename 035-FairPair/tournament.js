@@ -513,7 +513,7 @@ setCursor = function() { // Den gula bakgrunden uppdateras beroende på piltange
     ths = document.querySelectorAll('#players th');
     for (index = j = 0, len = ths.length; j < len; index = ++j) {
       _th = ths[index];
-      highlite = index === global.currRound + 3;
+      highlite = _th.cellIndex === global.currRound + 3;
       if (highlite) {
         bgColor = 'yellow';
         color = 'black';
@@ -787,6 +787,15 @@ showNames = function() {
 
 showPlayers = function() { // Visa spelarlistan.
   var container, groups, j, len, player, sortedPlayers, tables;
+  const nextRound = global.results.findIndex(results => results.includes('x'));
+  const nextBoards = [];
+  if (nextRound !== -1) {
+    global.rounds[nextRound].forEach(([white, black], index) => {
+      const board = index + settings.ONE;
+      nextBoards[white] = `${board} W`;
+      nextBoards[black] = `${board} B`;
+    });
+  }
   sortedPlayers = (function() {
     var j, len, ref, results1;
     ref = global.players;
@@ -824,7 +833,7 @@ showPlayers = function() { // Visa spelarlistan.
         }, `${i + settings.ONE}`));
       }
       return results1;
-    })(), th("PR")), tbody({}, group.map((player) => {
+    })(), th("PR"), nextRound !== -1 ? th("Next") : null), tbody({}, group.map((player) => {
       var attr, b, color, long, opponent, result, w;
       long = global.longs[player.id];
       return tr({
@@ -864,7 +873,7 @@ showPlayers = function() { // Visa spelarlistan.
         return results1;
       })(), td({
         style: "text-align:right"
-      }, player.PR.toFixed(settings.DECIMALS)));
+      }, player.PR.toFixed(settings.DECIMALS)), nextRound !== -1 ? td(nextBoards[player.id]) : null);
     })));
   });
   render(container, tables);
