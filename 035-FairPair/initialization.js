@@ -114,8 +114,18 @@ export var initialize = function() {
 	#tables tbody td:nth-child(4) {
 		background-color: #fff !important;
 	}
-	#tables tbody td:nth-child(4) {
-		background-color: #fff !important;
+	body:has(.round-print-page) {
+		display: block !important;
+	}
+	.round-print-page + .round-print-page {
+		break-before: page;
+	}
+	.round-print-page .group {
+		font-size: 9pt;
+	}
+	.round-print-page .group th,
+	.round-print-page .group td {
+		padding: 2px 3px;
 	}
 }`;
   document.head.appendChild(printStyle);

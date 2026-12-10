@@ -57,16 +57,18 @@ ALFABET = '123456789012345678901234567890123456789012345678901234567890123456789
 BYE = "BYE";
 
 KEYS = {
-  'ABC': "? GAP A B GAP ArrowLeft ArrowRight GAP I K".split(' '),
+  'ABC': "? GAP A B P GAP ArrowLeft ArrowRight GAP I K".split(' '),
   'A': "J L".split(' '),
   'B': "ArrowUp ArrowDown GAP - 0 _ 1 + Delete".split(' '),
-  'C': "T".split(' ')
+  'C': "T".split(' '),
+  'P': []
 };
 
 TOOLTIPS = {
   '?': "Help",
   'A': "Standings",
   'B': "Tables",
+  'P': "All round tables for printing",
   'C': "Names",
   'ArrowLeft': "Previous Round",
   'J': "Fewer PR decimals",
@@ -87,19 +89,19 @@ TOOLTIPS = {
 
 
 //# F U N K T I O N E R ##
-addBord = function(bord, res, c0, c1) {
+addBord = function(bord, res, c0, c1, interactive) {
   var color, f, svart, svart_elo, vit, vit_elo;
   vit = global.players[c0].name;
   svart = global.players[c1].name;
   vit_elo = global.players[c0].elo;
   svart_elo = global.players[c1].elo;
-  color = bord === global.currTable ? 'yellow' : 'white';
+  color = interactive && bord === global.currTable ? 'yellow' : 'white';
   f = function() {
     global.currTable = bord;
     return setCursor();
   };
   return tr({
-    click: f
+    click: interactive ? f : null
   }, td(bord + settings.ONE), td({
     style: "text-align:left"
   }, vit), td({
@@ -347,6 +349,9 @@ handleKey = function(key) {
   }
   if (key === 'C') {
     setScreen('C');
+  }
+  if (key === 'P') {
+    setScreen('P');
   }
   return setCursor(); // global.currRound, global.currTable
 };
@@ -634,6 +639,9 @@ setScreen = function(letter) {
   if (letter === 'B') {
     showTables();
   }
+  if (letter === 'P') {
+    showAllTables();
+  }
   if (letter === 'C') {
     showNames();
   }
@@ -656,9 +664,9 @@ setScreen = function(letter) {
     style: "height:1px;"
   }), rightZone = div({
     class: 'zone right'
-  })), h3(_header));
+  })), _header ? h3(_header) : null);
   document.getElementById('players').style.display = letter === 'A' ? 'flex' : 'none';
-  document.getElementById('tables').style.display = letter === 'B' ? 'flex' : 'none';
+  document.getElementById('tables').style.display = letter === 'P' ? 'block' : letter === 'B' ? 'flex' : 'none';
   document.getElementById('names').style.display = letter === 'C' ? 'flex' : 'none';
   setMenuZone("ABC", leftZone);
   leftZone.append(button({
@@ -880,28 +888,35 @@ showPlayers = function() { // Visa spelarlistan.
   return createRoundEvents();
 };
 
+function renderRoundTables(roundIndex, groupCount, interactive) {
+  let offset = 0;
+  return myChunk(global.rounds[roundIndex], groupCount).map(group => {
+    const roundTable = table({
+      class: interactive ? 'group clickableRows' : 'group'
+    }, thead({}, th("Table"), th("White"), th("Elo"), th("Result"), th("Elo"), th("Black")), tbody({}, group.map(function([w, b], iTable) {
+      const board = offset + iTable;
+      return addBord(board, global.results[roundIndex][board], w, b, interactive);
+    })));
+    offset += group.length;
+    return roundTable;
+  });
+}
+
 showTables = function() { // Visa bordslistan
-  var container, groups, offset, round, tables;
   if (global.rounds.length === 0) {
     return;
   }
-  round = global.rounds[global.currRound];
-  groups = myChunk(round, settings.B);
-  container = document.getElementById('tables');
-  // container.className = 'groups'
-  offset = 0;
-  tables = groups.map(function(group) {
-    var tabell;
-    tabell = table({
-      class: 'group clickableRows'
-    }, thead({}, th("Table"), th("White"), th("Elo"), th("Result"), th("Elo"), th("Black")), tbody({}, group.map(function([w, b], iTable) {
-      return addBord(offset + iTable, global.results[global.currRound][offset + iTable], w, b);
-    })));
-    offset += group.length; //settings.B
-    return tabell;
-  });
-  return render(container, tables);
+  return render(document.getElementById('tables'), renderRoundTables(global.currRound, settings.B, true));
 };
+
+function showAllTables() {
+  const section = tag('section');
+  const pages = global.rounds.map((round, roundIndex) => section({class: 'round-print-page'},
+    h3(`Tables round ${roundIndex + settings.ONE} for ${settings.TITLE}`),
+    div({class: 'groups'}, renderRoundTables(roundIndex, Math.ceil(round.length / 36), false))
+  ));
+  return render(document.getElementById('tables'), pages);
+}
 
 tableCount = function() {
   return Math.floor(global.players.length / 2); // Beräkna antal bord
