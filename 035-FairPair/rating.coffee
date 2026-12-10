@@ -6,16 +6,6 @@ expected_score = (ratings, rating) -> summa(elo_formula(rating - r) for r in rat
 
 # expected_score  = (ratings, own_rating) -> summa (1 / (1 + 10**((rating - own_rating) / 400)) for rating in ratings)
 # expected_score = (ratings, own_rating) -> summa ((elo_formula own_rating - rating) for rating in ratings)
-# Use two extreme values when calculating 0% or 100%
-# extrapolate = (a0, b0, elos) ->
-# 	a = performance_rating a0,elos
-# 	b = performance_rating b0,elos
-# 	b + b - a
-# export performance = (pp,elos) -> 
-# 	n = elos.length
-# 	if pp == 0 then return extrapolate   0.5,  0.25,elos
-# 	if pp == n then return extrapolate n-0.5,n-0.25,elos
-# 	performance_rating pp,elos
 # performance_rating = (pp, ratings) ->
 # 	lo = 0
 # 	hi = 4000
@@ -34,11 +24,10 @@ search = (pp, ratings) ->
 		[lo,hi] = if pp > expected_score(ratings, guess) then [guess,hi] else [lo,guess]
 	guess
 
-export performance = (pp,elos) ->
-	D = 0.1
-	n = elos.length
-	if pp == 0 then pp += D
-	if pp == n then pp -= D
+export performance = (pp, elos, ownElo) ->
+	if pp == 0 or pp == elos.length
+		pp += 0.5
+		elos = elos.concat [ownElo]
 	search pp, elos
 
 summa = (arr) ->
@@ -92,7 +81,7 @@ echo ""
 exec = (name,elo,elos,score,n) ->
 	for i in _.range n - elos.length
 		elos.push elo
-	b = performance score, elos
+	b = performance score, elos, elo
 	# echo name, score, b.toFixed 0
                                              #   QR Q 
 exec "Silins ", 1800, [1613,1679,1799], 3, 3 # 2268 3.00

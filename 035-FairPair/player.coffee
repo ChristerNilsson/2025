@@ -42,4 +42,4 @@ export class Player
 				played = '012'.indexOf result
 				points += if played >= 0 then played / 2 else elo_formula(ownElo - elo)
 
-		@PR = performance points, ratings
+		@PR = performance points, ratings, ownElo

@@ -65,6 +65,9 @@ export initialize = ->
 				color: #fff !important;
 				background-color: #2f4f6f !important;
 			}
+			#tables tbody td:nth-child(4) {
+				background-color: #fff !important;
+			}
 		}
 	'''
 	document.head.appendChild printStyle
