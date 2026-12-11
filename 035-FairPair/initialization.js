@@ -12,11 +12,10 @@ import {
 export const diplomaDefaults = {
   ORGANIZER: 'Seniorschack Stockholm',
   ARB: 'Christer Nilsson',
-  DIPLOMA_LINK: 'fairpair.se',
   DIPLOMA_DATE: '2026-12-10'
 };
 
-let organizer, diplomaLink, diplomaDate;
+let organizer, diplomaDate;
 
 const examplePlayers = [
   '2100,Anna Berg',
@@ -260,7 +259,6 @@ export var initialize = function() {
   }, setupField('Turnering', title = input({value: 'Julblixten 2026'})),
   setupField('Arrangör', organizer = input({type: 'text', value: diplomaDefaults.ORGANIZER})),
   setupField('Tävlingsledare', arb = input({type: 'text', value: diplomaDefaults.ARB})),
-  setupField('Länk', diplomaLink = input({type: 'text', value: diplomaDefaults.DIPLOMA_LINK})),
   setupField('Datum', diplomaDate = input({type: 'text', value: diplomaDefaults.DIPLOMA_DATE})),
   setupField('Spelform', speed = select({}, option('Långparti'), option('Snabbschack'), option('Blixt'))),
   setupField('Antal ronder', rounds = select({}, (function() {
@@ -325,7 +323,6 @@ export var init = function() { // läs initiala uppgifter om turneringen
     TITLE: title.value,
     ARB: arb.value,
     ORGANIZER: organizer.value,
-    DIPLOMA_LINK: diplomaLink.value,
     DIPLOMA_DATE: diplomaDate.value,
     GAMES: double.selectedIndex + 1,
     ROUNDS: rounds.selectedIndex,

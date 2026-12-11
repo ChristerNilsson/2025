@@ -8,6 +8,8 @@ import {
   Player
 } from './player.js';
 
+import { elo_formula } from './rating.js';
+
 import {
   FairPair
 } from './fairpair.js';
@@ -824,6 +826,11 @@ function standingsTables(sortedPlayers, groupCount) {
       const board = index + settings.ONE;
       nextBoards[white] = `${board} W`;
       nextBoards[black] = `${board} B`;
+      if (white !== global.frirond && black !== global.frirond) {
+        const gap = global.players[white].elo - global.players[black].elo;
+        nextBoards[white] += ` ${elo_formula(gap).toFixed(2).replace(/^0\./, '.')}`;
+        nextBoards[black] += ` ${elo_formula(-gap).toFixed(2).replace(/^0\./, '.')}`;
+      }
     });
   }
   return myChunk(sortedPlayers, groupCount).map((group) => {
@@ -841,7 +848,7 @@ function standingsTables(sortedPlayers, groupCount) {
         }, `${i + settings.ONE}`));
       }
       return results1;
-    })(), th({title: 'Prestandarating'}, "PR"), nextRound !== -1 ? th("Nästa") : null), tbody({}, group.map((player) => {
+    })(), th({title: 'Prestandarating'}, "PR"), nextRound !== -1 ? th("Bord") : null), tbody({}, group.map((player) => {
       var attr, b, color, long, opponent, result, w;
       long = global.longs[player.id];
       return tr({
@@ -999,7 +1006,7 @@ async function showDiplomas(preview) {
         date: settings.DIPLOMA_DATE,
         signature: settings.ARB,
         role: settings.ARB ? 'Tävlingsledare' : '',
-        footer: settings.DIPLOMA_LINK
+        footer: 'fairpair.se'
       };
       for (const [id, value] of Object.entries(fields)) {
         diploma.querySelector(`#${id}`).textContent = value;
@@ -1141,7 +1148,7 @@ openTournament = function(data, create = false) {
       settings[key] = saved[key];
     }
   }
-  for (const field of ['ORGANIZER', 'DIPLOMA_LINK', 'DIPLOMA_DATE']) {
+  for (const field of ['ORGANIZER', 'DIPLOMA_DATE']) {
     settings[field] = typeof saved[field] === 'string' ? saved[field] : diplomaDefaults[field];
   }
   players = players.slice();
